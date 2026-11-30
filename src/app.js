@@ -539,26 +539,23 @@ function renderInicio() {
   $('cover-dani').src = IMG.dani;
   document.querySelectorAll('#cover [data-card]').forEach(img => { img.src = IMG.card[img.dataset.card]; });
   const has = Boolean(S && S.started);
-  $('btn-continue').hidden = !has;
   if (!has) { $('resume-info').textContent = ''; return; }
   const count = MISSIONS.filter(finished).length;
   if (S.completed) {
-    $('btn-continue-text').textContent = 'Ver meu resultado';
     $('resume-info').textContent = `${S.player ? S.player.name + ' · ' : ''}${totalPoints()} pts · missão cumprida`;
   } else {
-    $('btn-continue-text').textContent = 'Continuar';
     $('resume-info').textContent = `${S.player ? S.player.name + ' · ' : ''}${count} de 6 missões · ${totalPoints()} pts`;
   }
 }
 
 $('btn-start').addEventListener('click', () => {
   if (S && S.started && !S.completed) {
-    $('new-text').textContent = `Você tem uma jogada em andamento: ${MISSIONS.filter(finished).length} de 6 missões e ${totalPoints()} pontos. Começar de novo apaga esse progresso e sorteia novos valores.`;
+    $('new-text').textContent = 'Você já tem um jogo em andamento. Se começar de novo, vai perder seu progresso até aqui. Tem certeza de que vai começar do zero?';
     openDialog($('dlg-new'));
   } else show('identificacao');
 });
 $('new-confirm').addEventListener('click', () => closeDialog($('dlg-new'), () => show('identificacao')));
-$('btn-continue').addEventListener('click', () => show(S.completed ? 'fim' : 'mapa'));
+$('new-continue').addEventListener('click', () => closeDialog($('dlg-new'), () => show('mapa')));
 /* "Como jogar" na capa: com jogo em andamento, abre o tutorial no mapa; sem jogo, cria o personagem e já começa o treino */
 let wantTutorial = false;
 $('btn-howto').addEventListener('click', () => {
