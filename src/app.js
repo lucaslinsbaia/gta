@@ -559,6 +559,13 @@ $('btn-start').addEventListener('click', () => {
 });
 $('new-confirm').addEventListener('click', () => closeDialog($('dlg-new'), () => show('identificacao')));
 $('btn-continue').addEventListener('click', () => show(S.completed ? 'fim' : 'mapa'));
+/* "Como jogar" na capa: com jogo em andamento, abre o tutorial no mapa; sem jogo, cria o personagem e já começa o treino */
+let wantTutorial = false;
+$('btn-howto').addEventListener('click', () => {
+  if (S && S.started && !S.completed && S.player) { show('mapa'); startTutorial(); return; }
+  wantTutorial = true;
+  show('identificacao');
+});
 /* Stepper da criação do personagem: 1 nome e personagem, 2 visual, 3 cenário */
 let idStep = 1;
 function setIdStep(n) {
@@ -636,10 +643,11 @@ $('id-form').addEventListener('submit', async event => {
   try { localStorage.setItem(PLAYER_KEY, JSON.stringify(player)); } catch (e) { /* segue sem lembrar */ }
   S = freshState();
   S.player = player;
-  if (!tutorialSeen()) S.tutorial = 'convite';
+  if (!tutorialSeen() && !wantTutorial) S.tutorial = 'convite';
   save();
   show('mapa');
-  if (S.tutorial === 'convite') inviteTraining();
+  if (wantTutorial) { wantTutorial = false; startTutorial(); }
+  else if (S.tutorial === 'convite') inviteTraining();
 });
 AVATAR.setup();
 $('id-name').addEventListener('input', () => setFieldMessage($('id-name'), $('id-name-msg'), ''));
