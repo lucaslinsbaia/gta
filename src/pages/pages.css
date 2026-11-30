@@ -36,6 +36,12 @@
   .stat-bar__fill { display: block; height: 100%; background: var(--gold); }
   .stat-bar .num { text-align: right; font-variant-numeric: tabular-nums; }
 
+  /* Lista fixa de palavras proibidas */
+  .fixed-list summary { cursor: pointer; }
+  .fixed-list h3 { margin: var(--s5) 0 0; }
+  .word-list { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0 0; }
+  .word-list span { padding: 2px 8px; font-size: var(--text-sm); color: var(--text); border: 1px solid var(--line-strong); }
+
   /* Tabela: vira lista de cartões em telas estreitas */
   .table { width: 100%; margin-top: var(--s5); border-collapse: collapse; font-size: var(--text-sm); }
   .table th { padding: var(--s2) var(--s3); font-size: var(--text-2xs); font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; text-align: left; color: var(--gold-text); border-bottom: 1px solid var(--gold-line); }

@@ -575,6 +575,12 @@
   .stat-bar__fill { display: block; height: 100%; background: var(--gold); }
   .stat-bar .num { text-align: right; font-variant-numeric: tabular-nums; }
 
+  /* Lista fixa de palavras proibidas */
+  .fixed-list summary { cursor: pointer; }
+  .fixed-list h3 { margin: var(--s5) 0 0; }
+  .word-list { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0 0; }
+  .word-list span { padding: 2px 8px; font-size: var(--text-sm); color: var(--text); border: 1px solid var(--line-strong); }
+
   /* Tabela: vira lista de cartões em telas estreitas */
   .table { width: 100%; margin-top: var(--s5); border-collapse: collapse; font-size: var(--text-sm); }
   .table th { padding: var(--s2) var(--s3); font-size: var(--text-2xs); font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; text-align: left; color: var(--gold-text); border-bottom: 1px solid var(--gold-line); }
@@ -737,6 +743,14 @@
         <tbody id="w-body"></tbody>
       </table>
       <p class="empty" id="w-empty" hidden>Nenhuma palavra extra. Só a lista fixa do jogo está valendo.</p>
+      <details class="panel-box fixed-list">
+        <summary class="title-md">Lista fixa do jogo <span class="tag" id="w-fixed-count"></span></summary>
+        <p class="page__meta">Já vem no jogo e não pode ser removida. Vale para o nome dos alunos e das turmas.</p>
+        <h3 class="stat__label">Bloqueadas como palavra inteira</h3>
+        <p class="word-list" id="w-fixed-words"></p>
+        <h3 class="stat__label">Bloqueadas também dentro de outras palavras</h3>
+        <p class="word-list" id="w-fixed-roots"></p>
+      </details>
     </div>
   </section>
 </main>
@@ -1009,6 +1023,17 @@ function renderPalavras() {
     <td class="actions"><button type="button" class="link-btn" data-del-palavra="${w.id}">Remover</button></td>
   </tr>`).join('');
 }
+
+/** Lista fixa do filtro (a mesma do jogo), em ordem alfabética */
+function renderFixedWords() {
+  const sorted = list => [...new Set(list)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const words = sorted(BLOCKED_WORDS), roots = sorted(BLOCKED_ROOTS);
+  const chips = list => list.map(w => `<span>${escapeHtml(w)}</span>`).join('');
+  $('w-fixed-words').innerHTML = chips(words);
+  $('w-fixed-roots').innerHTML = chips(roots);
+  $('w-fixed-count').textContent = `${words.length + roots.length} termos`;
+}
+renderFixedWords();
 
 $('w-form').addEventListener('submit', async event => {
   event.preventDefault();

@@ -129,6 +129,17 @@ function renderPalavras() {
   </tr>`).join('');
 }
 
+/** Lista fixa do filtro (a mesma do jogo), em ordem alfabética */
+function renderFixedWords() {
+  const sorted = list => [...new Set(list)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const words = sorted(BLOCKED_WORDS), roots = sorted(BLOCKED_ROOTS);
+  const chips = list => list.map(w => `<span>${escapeHtml(w)}</span>`).join('');
+  $('w-fixed-words').innerHTML = chips(words);
+  $('w-fixed-roots').innerHTML = chips(roots);
+  $('w-fixed-count').textContent = `${words.length + roots.length} termos`;
+}
+renderFixedWords();
+
 $('w-form').addEventListener('submit', async event => {
   event.preventDefault();
   const palavra = $('w-palavra').value.trim().replace(/\s+/g, ' ');
