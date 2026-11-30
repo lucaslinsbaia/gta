@@ -640,8 +640,8 @@
 
     <div role="tabpanel" id="p-partidas" aria-labelledby="tab-partidas">
       <div class="filters">
-        <div class="field"><label for="m-dia">Data</label><select id="m-dia"></select></div>
         <div class="field"><label for="m-turma">Turma</label><select id="m-turma"></select></div>
+        <div class="field"><label for="m-dia">Data</label><select id="m-dia"></select></div>
         <label class="check"><input type="checkbox" id="m-teste"> Incluir partidas do modo de teste</label>
       </div>
       <div class="pub-box" id="m-pub" hidden>
@@ -999,15 +999,22 @@ $('w-body').addEventListener('click', async event => {
 
 /* --- Partidas e publicação --- */
 function renderFiltros() {
-  const dia = $('m-dia').value, turma = $('m-turma').value;
-  $('m-dia').innerHTML = painel.dias.length
-    ? painel.dias.map(d => `<option value="${d.dia}">${fmtDay(d.dia, false)} · ${d.partidas} partida${d.partidas === 1 ? '' : 's'}</option>`).join('')
-    : '<option value="">Sem partidas ainda</option>';
-  if (painel.dias.some(d => d.dia === dia)) $('m-dia').value = dia;
-  $('m-turma').innerHTML = '<option value="todas">Todas as turmas</option>' +
-    painel.turmas.map(t => `<option value="${t.id}">${escapeHtml(t.nome)}${t.ativa ? '' : ' (arquivada)'}</option>`).join('') +
-    '<option value="sem">Sem turma</option>';
+  const turma = $('m-turma').value;
+  // 1) Turma
+  $('m-turma').innerHTML = painel.turmas.map(t => `<option value="${t.id}">${escapeHtml(t.nome)}${t.ativa ? '' : ' (arquivada)'}</option>`).join('') +
+    '<option value="todas">Todas as turmas</option><option value="sem">Sem turma</option>';
   if ([...$('m-turma').options].some(o => o.value === turma)) $('m-turma').value = turma;
+  renderDias();
+}
+/** 2) Datas com partidas na turma escolhida, da mais recente para a mais antiga */
+function renderDias() {
+  const turma = $('m-turma').value, dia = $('m-dia').value;
+  const id = turma === 'todas' ? null : turma === 'sem' ? 0 : Number(turma);
+  const dias = id === null ? painel.dias : (painel.diasTurma || []).filter(d => Number(d.turma_id) === id);
+  $('m-dia').innerHTML = dias.length
+    ? dias.map(d => `<option value="${d.dia}">${fmtDay(d.dia, false)} · ${d.partidas} partida${d.partidas === 1 ? '' : 's'}</option>`).join('')
+    : '<option value="">Sem partidas ainda</option>';
+  if (dias.some(d => d.dia === dia)) $('m-dia').value = dia;
   loadPartidas();
 }
 
@@ -1016,7 +1023,7 @@ async function loadPartidas() {
   if (!dia) {
     $('m-table').hidden = true; $('m-pub').hidden = true;
     $('m-empty').hidden = false;
-    $('m-empty').textContent = 'Nenhuma partida registrada ainda. Os resultados chegam aqui quando os alunos concluem a jornada.';
+    $('m-empty').textContent = 'Nenhuma partida desta turma ainda. Os resultados chegam aqui quando os alunos concluem a jornada.';
     return;
   }
   try {
@@ -1063,7 +1070,8 @@ function renderPubBox(count) {
     : count ? `O ranking ${escopo} deste dia ainda não foi publicado. Os alunos só veem depois da publicação.` : 'Sem partidas para publicar.';
 }
 
-['m-dia', 'm-turma', 'm-teste'].forEach(id => $(id).addEventListener('change', loadPartidas));
+$('m-turma').addEventListener('change', renderDias);
+['m-dia', 'm-teste'].forEach(id => $(id).addEventListener('change', loadPartidas));
 
 $('m-publish').addEventListener('click', async () => {
   const turma = $('m-turma').value;
@@ -1086,7 +1094,7 @@ $('m-unpublish').addEventListener('click', async () => {
 $('m-body').addEventListener('click', async event => {
   const btn = event.target.closest('[data-del]');
   if (!btn) return;
-  if (!confirm(`Excluir esta partida de ${btn.dataset.nome}? Se houver outra partida no dia, a próxima melhor pontuação assume o lugar.`)) return;
+  if (!confirm(`Excluir esta partida de ${btn.dataset.nome}? Se houver outra partida no dia, a tentativa anterior assume o lugar.`)) return;
   try {
     await api('excluirPartida', { id: btn.dataset.del });
     setMsg('app-msg', 'Partida excluída. Se o ranking já estava publicado, atualize a publicação.', 'ok');

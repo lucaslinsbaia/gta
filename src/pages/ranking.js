@@ -15,16 +15,18 @@ function rowHtml(e) {
   </tr>`;
 }
 
-/** Opções de turma do dia: "Todas" (se houver publicação geral) e cada turma publicada ou presente nela. */
-function turmaOptions(day) {
-  const list = pubs.filter(p => p.dia === day);
-  const geral = list.find(p => !p.turma);
-  const names = new Set(list.filter(p => p.turma).map(p => p.turma.nome));
-  if (geral) geral.entradas.forEach(e => names.add(e.turma || 'Sem turma'));
-  const opts = [];
-  if (geral) opts.push({ value: '', label: 'Todas as turmas' });
-  [...names].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })).forEach(n => opts.push({ value: n, label: n }));
+const byName = (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true });
+/** Todas as turmas que aparecem em alguma publicação (própria ou dentro da geral) */
+function turmaOptions() {
+  const names = new Set();
+  pubs.forEach(p => { if (p.turma) names.add(p.turma.nome); else p.entradas.forEach(e => names.add(e.turma || 'Sem turma')); });
+  const opts = [...names].sort(byName).map(n => ({ value: n, label: n }));
+  if (pubs.some(p => !p.turma)) opts.push({ value: '', label: 'Todas as turmas' });
   return opts;
+}
+/** Datas com ranking para a turma escolhida, da mais recente para a mais antiga */
+function dayOptions(turma) {
+  return [...new Set(pubs.map(p => p.dia))].sort().reverse().filter(d => { const e = entriesFor(d, turma); return e && e.entradas.length; });
 }
 
 function entriesFor(day, turma) {
@@ -39,15 +41,20 @@ function entriesFor(day, turma) {
 }
 
 function renderTurmas() {
-  const opts = turmaOptions($('f-dia').value);
-  const keep = $('f-turma').value || params.get('turma') || '';
+  const opts = turmaOptions();
+  const keep = params.get('turma') ?? (pubs.find(p => p.turma) || {}).turma?.nome ?? opts[0].value;
   $('f-turma').innerHTML = opts.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
   $('f-turma').value = opts.some(o => o.value === keep) ? keep : opts[0].value;
+}
+function renderDias() {
+  const days = dayOptions($('f-turma').value), keep = $('f-dia').value || params.get('dia');
+  $('f-dia').innerHTML = days.map(d => `<option value="${d}">${fmtDay(d)}</option>`).join('');
+  if (days.includes(keep)) $('f-dia').value = keep;
 }
 
 function renderTable() {
   const day = $('f-dia').value, turma = $('f-turma').value;
-  const data = entriesFor(day, turma);
+  const data = day ? entriesFor(day, turma) : null;
   const rows = data ? data.entradas : [];
   $('r-body').innerHTML = rows.map(rowHtml).join('');
   $('r-table').hidden = !rows.length;
@@ -56,7 +63,7 @@ function renderTable() {
   $('r-meta').textContent = data
     ? `${rows.length} participante${rows.length === 1 ? '' : 's'} · ${turma || 'todas as turmas'} · publicado em ${fmtStamp(data.pub.publicadaEm)}`
     : '';
-  const q = new URLSearchParams({ dia: day, ...(turma ? { turma } : {}) });
+  const q = new URLSearchParams({ ...(turma ? { turma } : {}), ...(day ? { dia: day } : {}) });
   history.replaceState(null, '', `${location.pathname}?${q}`);
 }
 
@@ -79,13 +86,12 @@ async function load() {
     $('r-empty').textContent = 'Nenhum ranking foi publicado ainda. Assim que o professor publicar, ele aparece aqui.';
     return;
   }
-  $('f-dia').innerHTML = days.map(d => `<option value="${d}">${fmtDay(d)}</option>`).join('');
-  if (days.includes(params.get('dia'))) $('f-dia').value = params.get('dia');
   $('r-filters').hidden = false;
   renderTurmas();
+  renderDias();
   renderTable();
 }
 
-$('f-dia').addEventListener('change', () => { $('f-turma').value = ''; renderTurmas(); renderTable(); });
-$('f-turma').addEventListener('change', renderTable);
+$('f-turma').addEventListener('change', () => { $('f-dia').value = ''; renderDias(); renderTable(); });
+$('f-dia').addEventListener('change', renderTable);
 load();

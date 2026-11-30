@@ -10,8 +10,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const toId = v => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw fail(400, 'Identificador inválido.'); return n; };
 const toDay = v => { if (!DAY.test(String(v))) throw fail(400, 'Data inválida.'); return String(v); };
 
-/** Melhor partida de cada pessoa no dia (e na turma), já ordenada para o ranking. */
-async function bestOfDay(dia, turma, incluirTeste) {
+/** Última partida de cada pessoa no dia (e na turma), já ordenada para o ranking. */
+async function lastOfDay(dia, turma, incluirTeste) {
   const turmaFilter = turma === 'todas' ? sql``
     : turma === 'sem' ? sql`AND r.turma_id IS NULL`
     : sql`AND r.turma_id = ${toId(turma)}`;
@@ -23,8 +23,8 @@ async function bestOfDay(dia, turma, incluirTeste) {
         COUNT(*) OVER (PARTITION BY r.nome_chave, COALESCE(r.turma_id, 0)) AS partidas
       FROM resultados r LEFT JOIN turmas t ON t.id = r.turma_id
       WHERE r.dia = ${dia} ${turmaFilter} ${incluirTeste ? sql`` : sql`AND NOT r.teste`}
-      ORDER BY r.nome_chave, COALESCE(r.turma_id, 0), r.pontos DESC, r.erros ASC, r.tempo_ms ASC, r.jogado_em ASC
-    ) melhores
+      ORDER BY r.nome_chave, COALESCE(r.turma_id, 0), r.jogado_em DESC, r.id DESC   -- vale sempre a última tentativa
+    ) ultimas
     ORDER BY pontos DESC, erros ASC, tempo_ms ASC, jogado_em ASC`;
   return rows.map((r, i) => ({ ...r, partidas: Number(r.partidas), pos: i + 1 }));
 }
@@ -38,11 +38,15 @@ const actions = {
     const dias = await sql`
       SELECT to_char(dia, 'YYYY-MM-DD') AS dia, COUNT(*)::int AS partidas, COUNT(*) FILTER (WHERE teste)::int AS testes
       FROM resultados GROUP BY dia ORDER BY dia DESC LIMIT 120`;
+    // Dias com partidas em cada turma (a gestão escolhe a turma primeiro, depois a data)
+    const diasTurma = await sql`
+      SELECT COALESCE(turma_id, 0) AS turma_id, to_char(dia, 'YYYY-MM-DD') AS dia, COUNT(*)::int AS partidas
+      FROM resultados GROUP BY 1, dia ORDER BY dia DESC LIMIT 2000`;
     const publicacoes = await sql`
       SELECT id, to_char(dia, 'YYYY-MM-DD') AS dia, turma_id, turma_nome, jsonb_array_length(entradas)::int AS total, publicada_em
-      FROM publicacoes ORDER BY dia DESC, turma_nome NULLS FIRST`;
+      FROM publicacoes ORDER BY turma_nome NULLS LAST, dia DESC`;
     const palavras = await sql`SELECT id, palavra, dentro FROM palavras_proibidas ORDER BY palavra`;
-    return { turmas, dias, publicacoes, palavras };
+    return { turmas, dias, diasTurma, publicacoes, palavras };
   },
 
   async adicionarPalavra(b) {
@@ -86,7 +90,7 @@ const actions = {
 
   async partidas(b) {
     const dia = toDay(b.dia);
-    const ranking = await bestOfDay(dia, b.turma || 'todas', Boolean(b.incluirTeste));
+    const ranking = await lastOfDay(dia, b.turma || 'todas', Boolean(b.incluirTeste));
     const pub = await sql`
       SELECT id, turma_id, publicada_em FROM publicacoes WHERE dia = ${dia}`;
     return { ranking, publicacoes: pub };
@@ -106,7 +110,7 @@ const actions = {
       if (!t) throw fail(404, 'Turma não encontrada.');
       turmaNome = t.nome;
     }
-    const ranking = await bestOfDay(dia, turmaId || 'todas', Boolean(b.incluirTeste));
+    const ranking = await lastOfDay(dia, turmaId || 'todas', Boolean(b.incluirTeste));
     if (!ranking.length) throw fail(400, 'Não há partidas para publicar nesse dia.');
     const entradas = ranking.map(r => ({
       pos: r.pos, nome: r.nome, turma: r.turma || null, pontos: r.pontos, estrelas: r.estrelas,
