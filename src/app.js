@@ -28,7 +28,7 @@ const IMG = {
     4: '__IMG_gta_card_m4_gasometro__', 5: '__IMG_gta_card_m5_arena__', 6: '__IMG_gta_card_m6_aeroporto__'
   },
   scene: {
-    1: '__IMG_gta_cena_m1_mercado__', 2: '__IMG_gta_cena_m2_redencao__', 3: '__IMG_gta_cena_m3_beirario__',
+    0: '__IMG_gta_cena_m0_glicerio__', 1: '__IMG_gta_cena_m1_mercado__', 2: '__IMG_gta_cena_m2_redencao__', 3: '__IMG_gta_cena_m3_beirario__',
     4: '__IMG_gta_cena_m4_gasometro__', 5: '__IMG_gta_cena_m5_arena__', 6: '__IMG_gta_cena_m6_aeroporto__'
   }
 };
@@ -194,7 +194,7 @@ const MISSION = {
     title: 'Treino com a Isa', area: 'Como jogar', topic: 'Área do retângulo',
     brief: '{nick}, aqui é só treino: não vale ponto. Vou te mostrar cada parte da missão.',
     hint: 'A área de um retângulo é base × altura. Aqui: 3 × 4.',
-    alt: 'Orla do Guaíba ao pôr do sol, com a chaminé da Usina do Gasômetro.',
+    alt: 'Colégio Estadual Dr. Glicério Alves ao pôr do sol: prédios de tijolo à vista, muro com grafites coloridos e a placa azul com o nome da escola.',
     gen() { return { b: 3, a: 4, A: 12 }; },
     stages: d => [
       { type: 'build', data: [['Base do painel', `${d.b} m`], ['Altura do painel', `${d.a} m`]],
