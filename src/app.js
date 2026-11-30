@@ -306,7 +306,7 @@ const MISSION = {
     stages: d => [
       { type: 'build', data: [['Linha do chão até o topo da chaminé', `${d.L} m (hipotenusa)`], ['Ângulo com o chão', '30°'], ['Tabela', 'sen 30° = 0,5 · cos 30° ≈ 0,87']],
         title: 'Relembre a fórmula para calcular a altura da chaminé usando o seno de 30°', question: 'Monte a conta da altura da chaminé (o cateto oposto ao ângulo de 30°).',
-        template: ['h = ', slot(d.L), ' · ', slot('0,5')],
+        template: ['h = ', slot(d.L), ' · ', slot('0,5')], swap: [[0, 1]],
         chips: makeChips([d.L, '0,5'], ['0,87', 30, 2]),
         result: `A chaminé tem ${d.h} m de altura.` },
       { type: 'choice', data: [['Altura da chaminé', `${d.h} m`], ['Do pé da chaminé até o ponto no chão', `${d.a} m`], ['Ângulo entre a chaminé e o chão', '90°']],
@@ -333,7 +333,7 @@ const MISSION = {
     stages: d => [
       { type: 'build', data: [['Lugares na Arena', `${fmtBig(d.C)}`], ['Ocupação hoje', `${d.p}%`]],
         title: 'Relembre a fórmula para calcular a porcentagem do público presente no jogo', question: 'Monte a conta de quantas pessoas vieram ao jogo.',
-        template: ['público = ', slot(fmtBig(d.C)), ' · ', slot(d.p), ' ÷ ', slot(100)],
+        template: ['público = ', slot(fmtBig(d.C)), ' · ', slot(d.p), ' ÷ ', slot(100)], swap: [[0, 1]],
         chips: makeChips([fmtBig(d.C), d.p, 100], [10, 100 - d.p, '1.000']),
         result: `Vieram ${fmtBig(d.pub)} pessoas ao jogo.` },
       { type: 'choice', data: [['Preço do ingresso', `R$ ${d.P}`], ['Desconto de estudante', `${d.dsc}%`]],
