@@ -22,6 +22,20 @@
   .empty { margin: var(--s6) 0 0; padding: var(--s6); text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); }
   .tag { display: inline-block; margin-left: var(--s2); padding: 1px 6px; font-size: var(--text-2xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line-strong); vertical-align: middle; }
 
+  /* Estatísticas */
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--s3); margin-top: var(--s5); }
+  .stat { padding: var(--s4); background: rgba(18, 23, 21, 0.86); border: 1px solid var(--line-strong); }
+  .stat__label { display: block; font-size: var(--text-2xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-text); }
+  .stat__value { display: block; margin-top: var(--s2); font: 400 var(--text-lg)/1.1 var(--font-display); color: var(--ink); }
+  .stat__sub { display: block; margin-top: var(--s1); font-size: var(--text-2xs); color: var(--muted); }
+  .stat-title { margin-top: var(--s8); }
+  .table tr.is-worst td.name { color: var(--err); }
+  .stat-bars { display: grid; gap: var(--s2); margin-top: var(--s4); max-width: 560px; }
+  .stat-bar { display: grid; grid-template-columns: 6.5rem 1fr 3rem; gap: var(--s3); align-items: center; font-size: var(--text-sm); color: var(--text); }
+  .stat-bar__track { height: 12px; background: var(--line); }
+  .stat-bar__fill { display: block; height: 100%; background: var(--gold); }
+  .stat-bar .num { text-align: right; font-variant-numeric: tabular-nums; }
+
   /* Tabela: vira lista de cartões em telas estreitas */
   .table { width: 100%; margin-top: var(--s5); border-collapse: collapse; font-size: var(--text-sm); }
   .table th { padding: var(--s2) var(--s3); font-size: var(--text-2xs); font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; text-align: left; color: var(--gold-text); border-bottom: 1px solid var(--gold-line); }

@@ -438,8 +438,15 @@ function freshState() {
     stage: perMission(0), stageErrors: perMission(0),
     done: perMission(false), skipped: perMission(false), errors: perMission(0), hint: perMission(false),
     options: perMission(null), tried: Object.fromEntries(MISSIONS.map(n => [n, []])), briefSeen: perMission(false),
-    current: 1, activeMs: 0, completed: false, finalMs: 0, submitted: false, usedTest: false
+    current: 1, activeMs: 0, completed: false, finalMs: 0, submitted: false, usedTest: false,
+    stageErrs: Object.fromEntries(MISSIONS.map(n => [n, [0, 0]])), missionMs: perMission(0)
   };
+}
+/** Detalhe por missão para as estatísticas da gestão (jogos salvos antes disso começam do zero) */
+function stats() {
+  if (!S.stageErrs) S.stageErrs = Object.fromEntries(MISSIONS.map(n => [n, [0, 0]]));
+  if (!S.missionMs) S.missionMs = perMission(0);
+  return S;
 }
 function loadState() {
   try {
@@ -468,7 +475,9 @@ let lastTick = performance.now();
 setInterval(() => {
   const now = performance.now();
   if (S && S.started && !S.completed && document.visibilityState === 'visible' && (screen === 'mapa' || (screen === 'missao' && S.current !== 0))) {
-    S.activeMs += Math.min(now - lastTick, 5000);
+    const dt = Math.min(now - lastTick, 5000);
+    S.activeMs += dt;
+    if (screen === 'missao' && MISSIONS.includes(S.current) && !finished(S.current)) stats().missionMs[S.current] += dt;
   }
   lastTick = now;
 }, 1000);
@@ -1074,6 +1083,7 @@ function registerError() {
   const n = S.current;
   S.errors[n] += 1;
   S.stageErrors[n] += 1;
+  if (MISSIONS.includes(n)) stats().stageErrs[n][S.stage[n] ? 1 : 0] += 1;   // erro na fórmula (0) ou na resposta (1)
   save();
   // Só a área da resposta treme: um transform no formulário tiraria o botão fixo do rodapé do lugar
   const box = currentStage().type === 'build' ? $('m-build') : $('m-choice');
@@ -1614,7 +1624,8 @@ async function syncResult() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         jornadaId: S.jornadaId, nome: S.player.name, turmaId: S.player.turmaId || null, turmaTexto: S.player.turma || '',
-        erros: S.errors, pulados: S.skipped, dicas: S.hint, tempoMs: Math.round(S.finalMs || 0), teste: Boolean(S.usedTest)
+        erros: S.errors, pulados: S.skipped, dicas: S.hint, tempoMs: Math.round(S.finalMs || 0), teste: Boolean(S.usedTest),
+        etapas: stats().stageErrs, tempoMissao: Object.fromEntries(MISSIONS.map(n => [n, Math.round(S.missionMs[n])]))
       })
     });
     const data = await res.json().catch(() => ({}));

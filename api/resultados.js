@@ -41,13 +41,21 @@ export default handle(async (req, res) => {
   if (!t) throw fail(400, 'Turma não encontrada. Escolha uma das turmas cadastradas.');
   const turmaId = t.id;
 
+  // Detalhe opcional (versões antigas do jogo não mandam): erros na fórmula e na resposta, e tempo em cada missão
+  const soft = (v, max) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= max ? n : 0; };
+  const detalhe = Object.fromEntries(MISSIONS.map(n => {
+    const et = Array.isArray(b.etapas?.[n]) ? b.etapas[n] : null;
+    return [n, { erros: errors[n], formula: et ? soft(et[0], 999) : null, resposta: et ? soft(et[1], 999) : null,
+      dica: hints[n], pulou: skipped[n], ms: b.tempoMissao ? soft(b.tempoMissao[n], 24 * 3600000) : null }];
+  }));
+
   const { points, stars, grade, concept } = scoreFrom({ errors, skipped, hints });
   const totalErros = MISSIONS.reduce((sum, n) => sum + errors[n], 0);
   const pulados = MISSIONS.filter(n => skipped[n]).length;
   const dicas = MISSIONS.filter(n => hints[n]).length;
   const rows = await sql`
-    INSERT INTO resultados (jornada_id, nome, nome_chave, turma_id, turma_texto, pontos, estrelas, nota, conceito, tempo_ms, erros, dicas, pulados, teste)
-    VALUES (${jornada}, ${nome}, ${keyOf(nome)}, ${turmaId}, ${turmaTexto || null}, ${points}, ${stars}, ${grade}, ${concept}, ${tempo}, ${totalErros}, ${dicas}, ${pulados}, ${teste})
+    INSERT INTO resultados (jornada_id, nome, nome_chave, turma_id, turma_texto, pontos, estrelas, nota, conceito, tempo_ms, erros, dicas, pulados, teste, detalhe)
+    VALUES (${jornada}, ${nome}, ${keyOf(nome)}, ${turmaId}, ${turmaTexto || null}, ${points}, ${stars}, ${grade}, ${concept}, ${tempo}, ${totalErros}, ${dicas}, ${pulados}, ${teste}, ${sql.json(detalhe)})
     ON CONFLICT (jornada_id) DO NOTHING
     RETURNING id`;
   send(res, rows.length ? 201 : 200, { ok: true, pontos: points, estrelas: stars, nota: grade, conceito: concept, repetido: !rows.length });

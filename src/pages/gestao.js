@@ -59,7 +59,7 @@ $('login-form').addEventListener('submit', async event => {
 $('g-logout').addEventListener('click', () => logout());
 
 /* --- Abas --- */
-const TABS = ['partidas', 'turmas', 'publicados', 'palavras'];
+const TABS = ['partidas', 'estatisticas', 'turmas', 'publicados', 'palavras'];
 function selectTab(name) {
   TABS.forEach(t => {
     $(`tab-${t}`).setAttribute('aria-selected', String(t === name));
@@ -75,6 +75,7 @@ async function loadPainel() {
   renderPublicados();
   renderPalavras();
   renderFiltros();
+  renderStatFiltros();
 }
 
 /* --- Turmas --- */
@@ -258,6 +259,72 @@ $('m-body').addEventListener('click', async event => {
     await loadPainel();
   } catch (e) { setMsg('app-msg', e.message, 'error'); }
 });
+
+/* --- Estatísticas --- */
+const MISSAO_NOME = { 1: 'Mercado Público', 2: 'Parque Redenção', 3: 'Beira-Rio', 4: 'Usina do Gasômetro', 5: 'Arena do Grêmio', 6: 'Aeroporto' };
+const num = (v, d = 1) => v == null ? '—' : v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = v => v == null ? '—' : `${Math.round(v * 100)}%`;
+const tempo = ms => ms == null ? '—' : fmtTime(ms);
+
+function renderStatFiltros() {
+  const turma = $('s-turma').value;
+  $('s-turma').innerHTML = painel.turmas.map(t => `<option value="${t.id}">${escapeHtml(t.nome)}${t.ativa ? '' : ' (arquivada)'}</option>`).join('') +
+    '<option value="todas">Todas as turmas</option>';
+  $('s-turma').value = [...$('s-turma').options].some(o => o.value === turma) ? turma : 'todas';
+  renderStatDias();
+}
+function renderStatDias() {
+  const turma = $('s-turma').value, dia = $('s-dia').value;
+  const dias = turma === 'todas' ? painel.dias : (painel.diasTurma || []).filter(d => Number(d.turma_id) === Number(turma));
+  $('s-dia').innerHTML = '<option value="todas">Todas as datas</option>' + dias.map(d => `<option value="${d.dia}">${fmtDay(d.dia, false)}</option>`).join('');
+  if (dias.some(d => d.dia === dia)) $('s-dia').value = dia;
+  loadStats();
+}
+
+async function loadStats() {
+  let st;
+  try { st = await api('estatisticas', { turma: $('s-turma').value, dia: $('s-dia').value, incluirTeste: $('s-teste').checked }); }
+  catch (e) { setMsg('app-msg', e.message, 'error'); return; }
+  const has = st.partidas > 0;
+  $('s-empty').hidden = has;
+  ['s-grid', 's-stars'].forEach(id => { if (!has) $(id).innerHTML = ''; });
+  $('s-table').hidden = $('s-m-title').hidden = $('s-e-title').hidden = !has;
+  $('s-meta').textContent = has ? `${st.partidas} partida${st.partidas === 1 ? '' : 's'} de ${st.alunos} aluno${st.alunos === 1 ? '' : 's'}. Aqui entram todas as tentativas, não só a última.` : '';
+  $('s-m-note').textContent = '';
+  if (!has) return;
+  const card = (label, value, sub) => `<div class="stat"><span class="stat__label">${label}</span><span class="stat__value">${value}</span>${sub ? `<span class="stat__sub">${sub}</span>` : ''}</div>`;
+  $('s-grid').innerHTML = [
+    card('Tempo médio', tempo(st.tempoMedia), `mediana ${tempo(st.tempoMediana)}`),
+    card('Tentativas incorretas', num(st.errosMedia), 'média por partida'),
+    card('Dicas', num(st.dicasMedia), 'média por partida'),
+    card('Missões puladas', num(st.puladosMedia), `${pct(st.semPular)} não pularam nenhuma`),
+    card('Pontos', num(st.pontosMedia, 0), 'média de 600'),
+    card('Nota', num(st.notaMedia), 'média de 10')
+  ].join('');
+  const det = st.missoes.filter(m => m.partidas);
+  const worst = det.length ? det.reduce((a, b) => (b.errosMedia > a.errosMedia ? b : a)).n : null;
+  $('s-table').hidden = $('s-m-title').hidden = !det.length;
+  const semEtapas = det.some(m => m.comEtapas < m.partidas), semTempo = det.some(m => m.comTempo < m.partidas);
+  $('s-m-note').textContent = !det.length
+    ? 'As partidas desta seleção são de antes do detalhamento por missão, que começou em 30/11/2026. As próximas já entram aqui.'
+    : `Baseado em ${det[0].partidas} partida${det[0].partidas === 1 ? '' : 's'} com detalhe por missão (registrado a partir de 30/11/2026).` +
+      (semEtapas || semTempo ? ' Fórmula, resposta e tempo só aparecem nas partidas jogadas depois dessa atualização.' : '');
+  $('s-body').innerHTML = det.map(m => `<tr class="${m.n === worst ? 'is-worst' : ''}">
+    <td class="name" data-label="Missão">${MISSAO_NOME[m.n]}</td>
+    <td class="num" data-label="Erros por partida">${num(m.errosMedia)}</td>
+    <td class="num" data-label="Na fórmula">${m.comEtapas ? num(m.formulaMedia) : '—'}</td>
+    <td class="num" data-label="Na resposta">${m.comEtapas ? num(m.respostaMedia) : '—'}</td>
+    <td class="num" data-label="De primeira">${pct(m.semErro)}</td>
+    <td class="num" data-label="Pediram dica">${pct(m.dica)}</td>
+    <td class="num" data-label="Pularam">${pct(m.pulou)}</td>
+    <td class="num" data-label="Tempo (mediana)">${tempo(m.tempoMediana)}</td>
+  </tr>`).join('');
+  const max = Math.max(1, ...st.estrelas.map(e => e.partidas));
+  $('s-stars').innerHTML = st.estrelas.map(e => `<div class="stat-bar"><span>${e.estrelas ? '★'.repeat(e.estrelas) : 'sem estrelas'}</span>
+    <span class="stat-bar__track"><span class="stat-bar__fill" style="width:${(e.partidas / max) * 100}%"></span></span><span class="num">${e.partidas}</span></div>`).join('');
+}
+$('s-turma').addEventListener('change', renderStatDias);
+['s-dia', 's-teste'].forEach(id => $(id).addEventListener('change', loadStats));
 
 /* --- Publicados --- */
 function renderPublicados() {

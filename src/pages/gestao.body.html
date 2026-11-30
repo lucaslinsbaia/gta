@@ -27,6 +27,7 @@
     <h1 class="hero__title hero__title--sm">Gestão das missões</h1>
     <div class="tabs" role="tablist">
       <button type="button" class="tab" role="tab" id="tab-partidas" aria-controls="p-partidas" aria-selected="true">Partidas e publicação</button>
+      <button type="button" class="tab" role="tab" id="tab-estatisticas" aria-controls="p-estatisticas" aria-selected="false">Estatísticas</button>
       <button type="button" class="tab" role="tab" id="tab-turmas" aria-controls="p-turmas" aria-selected="false">Turmas</button>
       <button type="button" class="tab" role="tab" id="tab-publicados" aria-controls="p-publicados" aria-selected="false">Rankings publicados</button>
       <button type="button" class="tab" role="tab" id="tab-palavras" aria-controls="p-palavras" aria-selected="false">Palavras proibidas</button>
@@ -51,6 +52,25 @@
         <tbody id="m-body"></tbody>
       </table>
       <p class="empty" id="m-empty" hidden></p>
+    </div>
+
+    <div role="tabpanel" id="p-estatisticas" aria-labelledby="tab-estatisticas" hidden>
+      <div class="filters">
+        <div class="field"><label for="s-turma">Turma</label><select id="s-turma"></select></div>
+        <div class="field"><label for="s-dia">Data</label><select id="s-dia"></select></div>
+        <label class="check"><input type="checkbox" id="s-teste"> Incluir partidas do modo de teste</label>
+      </div>
+      <p class="page__meta" id="s-meta"></p>
+      <div class="stat-grid" id="s-grid"></div>
+      <h2 class="title-md stat-title" id="s-m-title" hidden>Por missão</h2>
+      <p class="page__meta" id="s-m-note"></p>
+      <table class="table" id="s-table" hidden>
+        <thead><tr><th scope="col">Missão</th><th scope="col" class="num">Erros por partida</th><th scope="col" class="num">Na fórmula</th><th scope="col" class="num">Na resposta</th><th scope="col" class="num">De primeira</th><th scope="col" class="num">Pediram dica</th><th scope="col" class="num">Pularam</th><th scope="col" class="num">Tempo (mediana)</th></tr></thead>
+        <tbody id="s-body"></tbody>
+      </table>
+      <h2 class="title-md stat-title" id="s-e-title" hidden>Estrelas</h2>
+      <div class="stat-bars" id="s-stars"></div>
+      <p class="empty" id="s-empty" hidden>Nenhuma partida nesta seleção.</p>
     </div>
 
     <div role="tabpanel" id="p-turmas" aria-labelledby="tab-turmas" hidden>

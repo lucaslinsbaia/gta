@@ -29,7 +29,49 @@ async function lastOfDay(dia, turma, incluirTeste) {
   return rows.map((r, i) => ({ ...r, partidas: Number(r.partidas), pos: i + 1 }));
 }
 
+const avg = list => list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
+const median = list => {
+  if (!list.length) return null;
+  const v = [...list].sort((a, b) => a - b), m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+const share = (list, test) => list.length ? list.filter(test).length / list.length : null;
+
 const actions = {
+  /** Levantamento das partidas: médias gerais e, por missão, erros, dicas, pulos e tempo. */
+  async estatisticas(b) {
+    const dia = toDay(b.dia || 'todas');
+    const turma = b.turma || 'todas';
+    const turmaFilter = turma === 'todas' ? sql`` : turma === 'sem' ? sql`AND turma_id IS NULL` : sql`AND turma_id = ${toId(turma)}`;
+    const rows = await sql`
+      SELECT nome_chave, pontos, estrelas, nota::float AS nota, tempo_ms, erros, dicas, pulados, detalhe, to_char(dia, 'YYYY-MM-DD') AS dia
+      FROM resultados
+      WHERE ${dia ? sql`dia = ${dia}` : sql`true`} ${turmaFilter} ${b.incluirTeste ? sql`` : sql`AND NOT teste`}`;
+    const missoes = [1, 2, 3, 4, 5, 6].map(n => {
+      const d = rows.map(r => r.detalhe && r.detalhe[n]).filter(Boolean);
+      const jogou = d.filter(x => !x.pulou);
+      const etapas = d.filter(x => x.formula != null);
+      const tempos = d.filter(x => x.ms).map(x => x.ms);
+      return {
+        n, partidas: d.length,
+        errosMedia: avg(d.map(x => x.erros)), semErro: share(d, x => !x.erros && !x.pulou),
+        formulaMedia: avg(etapas.map(x => x.formula)), respostaMedia: avg(etapas.map(x => x.resposta)), comEtapas: etapas.length,
+        dica: share(d, x => x.dica), pulou: share(d, x => x.pulou), jogaram: jogou.length,
+        tempoMediana: median(tempos), comTempo: tempos.length
+      };
+    });
+    return {
+      partidas: rows.length,
+      alunos: new Set(rows.map(r => r.nome_chave)).size,
+      comDetalhe: rows.filter(r => r.detalhe).length,
+      tempoMedia: avg(rows.map(r => r.tempo_ms)), tempoMediana: median(rows.map(r => r.tempo_ms)),
+      errosMedia: avg(rows.map(r => r.erros)), dicasMedia: avg(rows.map(r => r.dicas)), puladosMedia: avg(rows.map(r => r.pulados)),
+      semPular: share(rows, r => !r.pulados), pontosMedia: avg(rows.map(r => r.pontos)), notaMedia: avg(rows.map(r => r.nota)),
+      estrelas: [5, 4, 3, 2, 1, 0].map(e => ({ estrelas: e, partidas: rows.filter(r => r.estrelas === e).length })),
+      missoes
+    };
+  },
+
   async painel() {
     const turmas = await sql`
       SELECT t.id, t.nome, t.ativa, COUNT(r.id)::int AS partidas
