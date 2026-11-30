@@ -26,7 +26,9 @@ function turmaOptions() {
 }
 /** Datas com ranking para a turma escolhida, da mais recente para a mais antiga */
 function dayOptions(turma) {
-  return [...new Set(pubs.map(p => p.dia))].sort().reverse().filter(d => { const e = entriesFor(d, turma); return e && e.entradas.length; });
+  const days = [...new Set(pubs.map(p => p.dia))].filter(d => d !== 'todas').sort().reverse();
+  if (pubs.some(p => p.dia === 'todas')) days.push('todas');   // "Todas as datas" por último
+  return days.filter(d => { const e = entriesFor(d, turma); return e && e.entradas.length; });
 }
 
 function entriesFor(day, turma) {
@@ -48,7 +50,7 @@ function renderTurmas() {
 }
 function renderDias() {
   const days = dayOptions($('f-turma').value), keep = $('f-dia').value || params.get('dia');
-  $('f-dia').innerHTML = days.map(d => `<option value="${d}">${fmtDay(d)}</option>`).join('');
+  $('f-dia').innerHTML = days.map(d => `<option value="${d}">${d === 'todas' ? 'Todas as datas' : fmtDay(d)}</option>`).join('');
   if (days.includes(keep)) $('f-dia').value = keep;
 }
 
@@ -61,7 +63,7 @@ function renderTable() {
   $('r-empty').hidden = rows.length > 0;
   $('r-empty').textContent = 'Nenhum participante nesta seleção.';
   $('r-meta').textContent = data
-    ? `${rows.length} participante${rows.length === 1 ? '' : 's'} · ${turma || 'todas as turmas'} · publicado em ${fmtStamp(data.pub.publicadaEm)}`
+    ? `${rows.length} participante${rows.length === 1 ? '' : 's'} · ${turma || 'todas as turmas'}${day === 'todas' ? ' · todas as datas' : ''} · publicado em ${fmtStamp(data.pub.publicadaEm)}`
     : '';
   const q = new URLSearchParams({ ...(turma ? { turma } : {}), ...(day ? { dia: day } : {}) });
   history.replaceState(null, '', `${location.pathname}?${q}`);

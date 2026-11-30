@@ -164,10 +164,13 @@ function renderDias() {
   const turma = $('m-turma').value, dia = $('m-dia').value;
   const id = turma === 'todas' ? null : turma === 'sem' ? 0 : Number(turma);
   const dias = id === null ? painel.dias : (painel.diasTurma || []).filter(d => Number(d.turma_id) === id);
+  const total = dias.reduce((n, d) => n + d.partidas, 0);
+  const plural = n => `${n} partida${n === 1 ? '' : 's'}`;
   $('m-dia').innerHTML = dias.length
-    ? dias.map(d => `<option value="${d.dia}">${fmtDay(d.dia, false)} · ${d.partidas} partida${d.partidas === 1 ? '' : 's'}</option>`).join('')
+    ? dias.map(d => `<option value="${d.dia}">${fmtDay(d.dia, false)} · ${plural(d.partidas)}</option>`).join('') +
+      `<option value="todas">Todas as datas · ${plural(total)}</option>`
     : '<option value="">Sem partidas ainda</option>';
-  if (dias.some(d => d.dia === dia)) $('m-dia').value = dia;
+  if (dia === 'todas' ? dias.length : dias.some(d => d.dia === dia)) $('m-dia').value = dia;
   loadPartidas();
 }
 
@@ -213,14 +216,15 @@ function renderPubBox(count) {
   const turmaId = turma === 'todas' ? null : Number(turma);
   const pub = atual.publicacoes.find(p => (p.turma_id || null) === turmaId);
   const escopo = turmaId ? `da turma ${painel.turmas.find(t => t.id === turmaId)?.nome}` : 'de todas as turmas';
+  const quando = $('m-dia').value === 'todas' ? 'de todas as datas' : 'deste dia';
   box.hidden = false;
   $('m-publish').hidden = !count;
   $('m-publish').textContent = pub ? 'Atualizar publicação' : 'Publicar ranking';
   $('m-unpublish').hidden = !pub;
   $('m-unpublish').dataset.id = pub ? pub.id : '';
   $('m-pub-text').textContent = pub
-    ? `Ranking ${escopo} publicado em ${fmtStamp(pub.publicada_em)}. Partidas novas só entram quando você atualizar a publicação.`
-    : count ? `O ranking ${escopo} deste dia ainda não foi publicado. Os alunos só veem depois da publicação.` : 'Sem partidas para publicar.';
+    ? `Ranking ${escopo} ${quando === 'deste dia' ? '' : quando + ' '}publicado em ${fmtStamp(pub.publicada_em)}. Partidas novas só entram quando você atualizar a publicação.`
+    : count ? `O ranking ${escopo} ${quando} ainda não foi publicado. Os alunos só veem depois da publicação.` : 'Sem partidas para publicar.';
 }
 
 $('m-turma').addEventListener('change', renderDias);
@@ -247,7 +251,7 @@ $('m-unpublish').addEventListener('click', async () => {
 $('m-body').addEventListener('click', async event => {
   const btn = event.target.closest('[data-del]');
   if (!btn) return;
-  if (!confirm(`Excluir esta partida de ${btn.dataset.nome}? Se houver outra partida no dia, a tentativa anterior assume o lugar.`)) return;
+  if (!confirm(`Excluir esta partida de ${btn.dataset.nome}? Se houver outra partida, a tentativa anterior assume o lugar.`)) return;
   try {
     await api('excluirPartida', { id: btn.dataset.del });
     setMsg('app-msg', 'Partida excluída. Se o ranking já estava publicado, atualize a publicação.', 'ok');
@@ -261,9 +265,9 @@ function renderPublicados() {
   $('u-table').hidden = !list.length;
   $('u-empty').hidden = list.length > 0;
   $('u-body').innerHTML = list.map(p => {
-    const q = new URLSearchParams({ dia: p.dia, ...(p.turma_nome ? { turma: p.turma_nome } : {}) });
+    const q = new URLSearchParams({ dia: p.dia || 'todas', ...(p.turma_nome ? { turma: p.turma_nome } : {}) });
     return `<tr>
-      <td class="name" data-label="Data">${fmtDay(p.dia, false)}</td>
+      <td class="name" data-label="Data">${p.dia ? fmtDay(p.dia, false) : 'Todas as datas'}</td>
       <td data-label="Turma">${escapeHtml(p.turma_nome || 'Todas as turmas')}</td>
       <td class="num" data-label="Participantes">${p.total}</td>
       <td data-label="Publicado em">${fmtStamp(p.publicada_em)}</td>

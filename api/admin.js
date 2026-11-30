@@ -8,9 +8,9 @@ import { extraWords } from '../lib/palavras.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const toId = v => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw fail(400, 'Identificador inválido.'); return n; };
-const toDay = v => { if (!DAY.test(String(v))) throw fail(400, 'Data inválida.'); return String(v); };
+const toDay = v => { if (v === 'todas') return null; if (!DAY.test(String(v))) throw fail(400, 'Data inválida.'); return String(v); };   // null = todas as datas
 
-/** Última partida de cada pessoa no dia (e na turma), já ordenada para o ranking. */
+/** Última partida de cada pessoa no dia (ou em todas as datas, com dia nulo) e na turma, já ordenada para o ranking. */
 async function lastOfDay(dia, turma, incluirTeste) {
   const turmaFilter = turma === 'todas' ? sql``
     : turma === 'sem' ? sql`AND r.turma_id IS NULL`
@@ -22,7 +22,7 @@ async function lastOfDay(dia, turma, incluirTeste) {
         r.tempo_ms, r.erros, r.dicas, r.pulados, r.teste, r.jogado_em,
         COUNT(*) OVER (PARTITION BY r.nome_chave, COALESCE(r.turma_id, 0)) AS partidas
       FROM resultados r LEFT JOIN turmas t ON t.id = r.turma_id
-      WHERE r.dia = ${dia} ${turmaFilter} ${incluirTeste ? sql`` : sql`AND NOT r.teste`}
+      WHERE ${dia ? sql`r.dia = ${dia}` : sql`true`} ${turmaFilter} ${incluirTeste ? sql`` : sql`AND NOT r.teste`}
       ORDER BY r.nome_chave, COALESCE(r.turma_id, 0), r.jogado_em DESC, r.id DESC   -- vale sempre a última tentativa
     ) ultimas
     ORDER BY pontos DESC, erros ASC, tempo_ms ASC, jogado_em ASC`;
@@ -44,7 +44,7 @@ const actions = {
       FROM resultados GROUP BY 1, dia ORDER BY dia DESC LIMIT 2000`;
     const publicacoes = await sql`
       SELECT id, to_char(dia, 'YYYY-MM-DD') AS dia, turma_id, turma_nome, jsonb_array_length(entradas)::int AS total, publicada_em
-      FROM publicacoes ORDER BY turma_nome NULLS LAST, dia DESC`;
+      FROM publicacoes ORDER BY turma_nome NULLS LAST, dia DESC NULLS FIRST`;
     const palavras = await sql`SELECT id, palavra, dentro FROM palavras_proibidas ORDER BY palavra`;
     return { turmas, dias, diasTurma, publicacoes, palavras };
   },
@@ -92,7 +92,7 @@ const actions = {
     const dia = toDay(b.dia);
     const ranking = await lastOfDay(dia, b.turma || 'todas', Boolean(b.incluirTeste));
     const pub = await sql`
-      SELECT id, turma_id, publicada_em FROM publicacoes WHERE dia = ${dia}`;
+      SELECT id, turma_id, publicada_em FROM publicacoes WHERE ${dia ? sql`dia = ${dia}` : sql`dia IS NULL`}`;
     return { ranking, publicacoes: pub };
   },
 
@@ -111,7 +111,7 @@ const actions = {
       turmaNome = t.nome;
     }
     const ranking = await lastOfDay(dia, turmaId || 'todas', Boolean(b.incluirTeste));
-    if (!ranking.length) throw fail(400, 'Não há partidas para publicar nesse dia.');
+    if (!ranking.length) throw fail(400, dia ? 'Não há partidas para publicar nesse dia.' : 'Não há partidas para publicar.');
     const entradas = ranking.map(r => ({
       pos: r.pos, nome: r.nome, turma: r.turma || null, pontos: r.pontos, estrelas: r.estrelas,
       tempoMs: r.tempo_ms, erros: r.erros, dicas: r.dicas, pulados: r.pulados
@@ -119,7 +119,7 @@ const actions = {
     const [pub] = await sql`
       INSERT INTO publicacoes (dia, turma_id, turma_nome, entradas)
       VALUES (${dia}, ${turmaId}, ${turmaNome}, ${sql.json(entradas)})
-      ON CONFLICT (dia, COALESCE(turma_id, 0)) DO UPDATE SET entradas = EXCLUDED.entradas, turma_nome = EXCLUDED.turma_nome, publicada_em = now()
+      ON CONFLICT ((COALESCE(dia, DATE '2000-01-01')), (COALESCE(turma_id, 0))) DO UPDATE SET entradas = EXCLUDED.entradas, turma_nome = EXCLUDED.turma_nome, publicada_em = now()
       RETURNING id, publicada_em`;
     return { publicacao: { ...pub, total: entradas.length } };
   },
