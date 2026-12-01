@@ -189,7 +189,7 @@ function renderDias() {
 async function loadPartidas() {
   const dia = $('m-dia').value;
   if (!dia) {
-    $('m-table').hidden = true; $('m-pub').hidden = true;
+    $('m-table').hidden = true; $('m-pub').hidden = true; $('m-export').hidden = true;
     $('m-empty').hidden = false;
     $('m-empty').textContent = 'Nenhuma partida desta turma ainda. Os resultados chegam aqui quando os alunos concluem a jornada.';
     return;
@@ -199,6 +199,7 @@ async function loadPartidas() {
   } catch (e) { setMsg('app-msg', e.message, 'error'); return; }
   const rows = atual.ranking;
   $('m-table').hidden = !rows.length;
+  $('m-export').hidden = !rows.length;
   $('m-empty').hidden = rows.length > 0;
   $('m-empty').textContent = 'Nenhuma partida nesta seleção.';
   $('m-body').innerHTML = rows.map(r => `<tr class="${r.pos <= 3 ? 'is-top' : ''}">
@@ -238,6 +239,60 @@ function renderPubBox(count) {
     ? `Ranking ${escopo} ${quando === 'deste dia' ? '' : quando + ' '}publicado em ${fmtStamp(pub.publicada_em)}. Partidas novas só entram quando você atualizar a publicação.`
     : count ? `O ranking ${escopo} ${quando} ainda não foi publicado. Os alunos só veem depois da publicação.` : 'Sem partidas para publicar.';
 }
+
+/** Baixa o ranking da seleção atual como CSV (abre no Excel e no Google Planilhas) */
+function exportCsv() {
+  const rows = atual.ranking;
+  if (!rows.length) return;
+  const turmaSel = $('m-turma'), diaSel = $('m-dia');
+  const cell = v => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const head = ['Posição', 'Participante', 'Turma', 'Pontos', 'Nota', 'Estrelas', 'Tentativas incorretas', 'Dicas', 'Missões puladas', 'Tempo', 'Partidas', 'Última partida'];
+  const lines = rows.map(r => [r.pos, r.nome, r.turma || r.turma_texto || 'Sem turma', r.pontos, fmtGrade(r.nota), r.estrelas, r.erros, r.dicas, r.pulados,
+    fmtTime(r.tempo_ms), r.partidas, new Date(r.jogado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })].map(cell).join(';'));
+  const nome = `ranking-${turmaSel.options[turmaSel.selectedIndex].text}-${diaSel.value === 'todas' ? 'todas-as-datas' : diaSel.value}`
+    .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]+/g, '-');
+  const blob = new Blob(['\ufeff' + [head.join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `${nome}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('m-export-csv').addEventListener('click', exportCsv);
+
+/** Abre o ranking da seleção numa página de impressão: no diálogo, "Salvar como PDF" */
+function exportPdf() {
+  const rows = atual.ranking;
+  if (!rows.length) return;
+  const turmaSel = $('m-turma'), diaSel = $('m-dia');
+  const turma = turmaSel.options[turmaSel.selectedIndex].text;
+  const quando = diaSel.value === 'todas' ? 'Todas as datas' : fmtDay(diaSel.value, false);
+  const gerado = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const body = rows.map(r => `<tr><td>${r.pos}º</td><td class="n">${escapeHtml(r.nome)}</td><td>${escapeHtml(r.turma || r.turma_texto || 'Sem turma')}</td>
+    <td class="r b">${r.pontos}</td><td class="r">${fmtGrade(r.nota)}</td><td>${'★'.repeat(r.estrelas)}${'☆'.repeat(5 - r.estrelas)}</td>
+    <td class="r">${r.erros}</td><td class="r">${r.dicas}</td><td class="r">${r.pulados}</td><td class="r">${fmtTime(r.tempo_ms)}</td></tr>`).join('');
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ranking · ${escapeHtml(turma)} · ${escapeHtml(quando)}</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm; }
+  body { font: 10.5pt/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1b1424; margin: 0; }
+  h1 { font-size: 18pt; margin: 0 0 2pt; } .meta { margin: 0 0 10pt; color: #5b5266; font-size: 9.5pt; }
+  table { width: 100%; border-collapse: collapse; } thead { display: table-header-group; } tr { break-inside: avoid; }
+  th { text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .06em; color: #5b5266; border-bottom: 1.5pt solid #1b1424; padding: 4pt; }
+  td { padding: 4pt; border-bottom: .5pt solid #d8d2de; } td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+  td.n, td.b { font-weight: 600; } tr:nth-child(-n+3) td:first-child { font-weight: 700; }
+  .foot { margin-top: 10pt; font-size: 8.5pt; color: #5b5266; }
+</style></head><body>
+<h1>GTA · Edição Porto Alegre · Ranking</h1>
+<p class="meta">Turma: <b>${escapeHtml(turma)}</b> · Data: <b>${escapeHtml(quando)}</b> · ${rows.length} participante${rows.length === 1 ? '' : 's'} · gerado em ${gerado}</p>
+<table><thead><tr><th>Pos.</th><th>Participante</th><th>Turma</th><th class="r">Pontos</th><th class="r">Nota</th><th>Nível</th><th class="r">Erros</th><th class="r">Dicas</th><th class="r">Puladas</th><th class="r">Tempo</th></tr></thead>
+<tbody>${body}</tbody></table>
+<p class="foot">Vale a última tentativa de cada participante. Empate: menos tentativas incorretas e, depois, menos tempo.</p>
+<script>addEventListener('load', () => setTimeout(() => print(), 300));<\/script>
+</body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) { setMsg('app-msg', 'O navegador bloqueou a nova janela. Permita pop-ups para esta página e tente de novo.', 'error'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+$('m-export-pdf').addEventListener('click', exportPdf);
 
 $('m-turma').addEventListener('change', renderDias);
 ['m-dia', 'm-teste'].forEach(id => $(id).addEventListener('change', loadPartidas));
